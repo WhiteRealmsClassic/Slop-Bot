@@ -1,7 +1,7 @@
 {
-  "name": "titanbot",
+  "name": "slop-studio-bot",
   "version": "2.1.0",
-  "description": "Modular Ultimate Community Bot by Touchpoint Support",
+  "description": "Slop Studio community bot for Discord",
   "main": "src/app.js",
   "type": "module",
   "scripts": {
