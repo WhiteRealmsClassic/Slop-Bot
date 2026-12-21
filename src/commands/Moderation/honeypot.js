@@ -53,19 +53,23 @@ export default {
             );
         }
 
-        if (!botMember?.permissions.has(PermissionFlagsBits.BanMembers)) {
+        if (!botMember?.permissions.has(PermissionFlagsBits.KickMembers)) {
             throw new TitanBotError(
                 'Missing bot permission',
                 ErrorTypes.PERMISSION,
-                'I need the **Ban Members** permission to perform honeypot softbans.',
+                'I need the **Kick Members** permission to remove honeypot triggers.',
             );
         }
 
-        if (!channel.permissionsFor(botMember)?.has(PermissionFlagsBits.ViewChannel)) {
+        if (!channel.permissionsFor(botMember)?.has([
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.ManageMessages,
+        ])) {
             throw new TitanBotError(
                 'Cannot view honeypot channel',
                 ErrorTypes.PERMISSION,
-                'I need permission to view the selected honeypot channel.',
+                'I need **View Channel**, **Read Message History**, and **Manage Messages** in the selected channel so I can detect and instantly delete trigger messages.',
             );
         }
 
@@ -90,8 +94,7 @@ export default {
                     'Honeypot enabled',
                     '**Trap channel:** ' + channel + '\n' +
                     '**Immune role:** ' + immuneRole + '\n' +
-                    '**Action:** Softban, followed by immediate unban\n' +
-                    '**Message cleanup:** Previous 7 days\n\n' +
+                    '**Action:** Instantly delete the trigger message, then kick the sender\n\n' +
                     'The server owner and members with Administrator permission are also exempt.',
                 ),
             ],

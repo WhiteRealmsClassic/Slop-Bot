@@ -1,7 +1,6 @@
 import { Events } from 'discord.js';
 
 import { logger } from '../utils/logger.js';
-import { handleHoneypotMessage } from '../services/honeypotService.js';
 
 import { getLevelingConfig, getUserLevelData } from '../services/leveling/leveling.js';
 import { addXp } from '../services/leveling/xpSystem.js';
@@ -85,13 +84,6 @@ export default {
             // =========================
             // SERVER MESSAGE HANDLING
             // =========================
-
-            // A honeypot trigger must be handled before XP, prefix commands, or other channel features.
-            const honeypotProcessed = await handleHoneypotMessage(message, client);
-
-            if (honeypotProcessed) {
-                return;
-            }
 
             logger.debug(
                 `Message received from ${message.author.tag}: ${message.content}`
