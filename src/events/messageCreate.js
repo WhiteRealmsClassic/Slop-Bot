@@ -782,116 +782,60 @@ async function handleCountingGame(message, client) {
 
 
 async function handleLeveling(message, client) {
-
     try {
+        const content = message.content?.trim() ?? '';
 
-        const rateLimitKey =
-            `xp-event:${message.guild.id}:${message.author.id}`;
+        // Ignore empty/near-empty messages so reactions, attachments and spammy
+        // one-character messages do not become an XP source.
+        if (content.length < 3 || !message.member) return;
 
+        const rateLimitKey = `xp-event:${message.guild.id}:${message.author.id}`;
+        const canProcess = await checkRateLimit(
+            rateLimitKey,
+            MESSAGE_XP_RATE_LIMIT_ATTEMPTS,
+            MESSAGE_XP_RATE_LIMIT_WINDOW_MS
+        );
+        if (!canProcess) return;
 
-        const canProcess =
-            await checkRateLimit(
+        const config = await getLevelingConfig(client, message.guild.id);
+        if (!config?.enabled) return;
 
-                rateLimitKey,
-
-                MESSAGE_XP_RATE_LIMIT_ATTEMPTS,
-
-                MESSAGE_XP_RATE_LIMIT_WINDOW_MS
-
-            );
-
-
-        if (!canProcess) {
-
-            return;
-
-        }
-
-
-        const config =
-            await getLevelingConfig(
-
-                client,
-
-                message.guild.id
-
-            );
-
-
-        if (!config?.enabled) {
-
-            return;
-
-        }
-
-
-        const userData =
-            await getUserLevelData(
-
-                client,
-
-                message.guild.id,
-
-                message.author.id
-
-            );
-
-
-        const result =
-            await addXp(
-
-                client,
-
-                message.guild.id,
-
-                message.author.id,
-
-                userData,
-
-                config
-
-            );
-
+        const ignoredChannels = Array.isArray(config.ignoredChannels) ? config.ignoredChannels : [];
+        const ignoredRoles = Array.isArray(config.ignoredRoles) ? config.ignoredRoles : [];
+        const blacklistedUsers = Array.isArray(config.blacklistedUsers) ? config.blacklistedUsers : [];
 
         if (
-            result?.levelUp &&
-            result.newLevel
+            ignoredChannels.includes(message.channel.id) ||
+            blacklistedUsers.includes(message.author.id) ||
+            message.member.roles.cache.some(role => ignoredRoles.includes(role.id))
         ) {
-
-            const embed =
-                createEmbed({
-
-                    title:
-                        'Level Up!',
-
-                    description:
-                        `Congratulations <@${message.author.id}>! You reached **Level ${result.newLevel}**.`,
-
-                    color: 'success'
-
-                });
-
-
-            await message.channel
-                .send({
-                    embeds: [embed]
-                })
-                .catch(() => {});
-
+            return;
         }
 
-
-    } catch (error) {
-
-        logger.error(
-            'Error handling leveling:',
-            error
+        const userData = await getUserLevelData(
+            client,
+            message.guild.id,
+            message.author.id
         );
 
+        const cooldownSeconds = Math.max(0, Number(config.xpCooldown ?? 20) || 0);
+        const elapsedMs = Date.now() - (Number(userData.lastMessage) || 0);
+        if (elapsedMs < cooldownSeconds * 1000) return;
+
+        const range = config.xpPerMessage ?? config.xpRange ?? { min: 15, max: 25 };
+        const minXp = Math.max(1, Math.floor(Number(range.min) || 15));
+        const maxXp = Math.max(minXp, Math.floor(Number(range.max) || minXp));
+        const baseXp = Math.floor(Math.random() * (maxXp - minXp + 1)) + minXp;
+        const multiplier = Math.min(10, Math.max(0.1, Number(config.xpMultiplier) || 1));
+        const xpToAward = Math.max(1, Math.floor(baseXp * multiplier));
+
+        // addXp owns persistence, level-up role rewards and announcements.
+        // Pass the Discord Guild/Member objects required by that service.
+        await addXp(client, message.guild, message.member, xpToAward);
+    } catch (error) {
+        logger.error('Error handling leveling:', error);
     }
-
 }
-
 
 async function handleDM(message) {
 
